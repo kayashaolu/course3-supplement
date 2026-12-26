@@ -23,7 +23,7 @@ import time
 import threading
 import json
 import sqlite3
-import numpy as np
+import math
 from typing import Any, Dict, List, Optional, Callable
 from queue import Queue as ThreadQueue
 from dataclasses import dataclass
@@ -726,7 +726,7 @@ class VectorDB:
             return False
         
         with self.lock:
-            self.vectors[vector_id] = np.array(vector)
+            self.vectors[vector_id] = [float(x) for x in vector]
             self.metadata[vector_id] = metadata or {}
             return True
     
@@ -738,12 +738,15 @@ class VectorDB:
         
         with self.lock:
             self.search_count += 1
-            query_np = np.array(query_vector)
+            # Labs run on Python 3.8+: x * x (not x ** 2) overflows to inf instead of raising, and math.sumprod needs 3.12.
+            query_norm = math.sqrt(sum(x * x for x in query_vector))
             similarities = []
             
             for vector_id, vector in self.vectors.items():
                 # Calculate cosine similarity
-                similarity = np.dot(query_np, vector) / (np.linalg.norm(query_np) * np.linalg.norm(vector))
+                dot = sum(a * b for a, b in zip(query_vector, vector))
+                norms = query_norm * math.sqrt(sum(x * x for x in vector))
+                similarity = dot / norms if norms else math.nan
                 similarities.append({
                     "id": vector_id,
                     "similarity": float(similarity),
@@ -758,7 +761,7 @@ class VectorDB:
         """Retrieve a vector by ID"""
         with self.lock:
             if vector_id in self.vectors:
-                return self.vectors[vector_id].tolist()
+                return list(self.vectors[vector_id])
             return None
     
     def delete_vector(self, vector_id: str) -> bool:
