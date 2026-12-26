@@ -35,6 +35,10 @@ import argparse
 import threading
 from typing import Optional, List, Dict, Tuple
 
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 # Dual-mode import so this file works in both layouts:
 #   1. Monorepo / standalone: building_blocks.py sits next to this file
 #   2. course3-supplement repo: building_blocks/ is a top-level package
@@ -421,7 +425,7 @@ each one finds.
             "food plans",
         ]
 
-        start_time = time.time()
+        start_time = time.perf_counter()
         for q in queries:
             self.print_header(f"Query: \"{q}\"", style="sub")
 
@@ -440,7 +444,7 @@ each one finds.
             for h in sem_hits:
                 self.direct_print(f"   [{h['score']:.2f}] {h['author']}: {h['text']}")
 
-        self.experiment_times['experiment_1'] = time.time() - start_time
+        self.experiment_times['experiment_1'] = time.perf_counter() - start_time
 
         self.print_info("""
 What you just saw: every query was written in language that shares almost
@@ -580,16 +584,16 @@ The trade is freshness of the index vs latency of the user-facing path.
             f"\nPosting {len(incoming_messages)} messages, one at a time...\n",
             speed=self.fast_typewriter_speed,
         )
-        start_a = time.time()
+        start_a = time.perf_counter()
         for i, body in enumerate(incoming_messages):
-            t0 = time.time()
+            t0 = time.perf_counter()
             service_a.handle_request("/post",
                                      data={"author": f"user{i % 3}", "body": body})
-            dt = time.time() - t0
+            dt = time.perf_counter() - t0
             latencies_a.append(dt)
             self.direct_print(f"   posted msg {i+1}/{len(incoming_messages)} - "
                               f"user-facing latency: {dt*1000:.0f}ms")
-        elapsed_a = time.time() - start_a
+        elapsed_a = time.perf_counter() - start_a
         avg_a = sum(latencies_a) / len(latencies_a) * 1000
 
         print(f"\nPattern A statistics:")
@@ -649,16 +653,16 @@ The trade is freshness of the index vs latency of the user-facing path.
             f"\nPosting {len(incoming_messages)} messages, one at a time...\n",
             speed=self.fast_typewriter_speed,
         )
-        start_b = time.time()
+        start_b = time.perf_counter()
         for i, body in enumerate(incoming_messages):
-            t0 = time.time()
+            t0 = time.perf_counter()
             service_b.handle_request("/post",
                                      data={"author": f"user{i % 3}", "body": body})
-            dt = time.time() - t0
+            dt = time.perf_counter() - t0
             latencies_b.append(dt)
             self.direct_print(f"   posted msg {i+1}/{len(incoming_messages)} - "
                               f"user-facing latency: {dt*1000:.0f}ms")
-        user_elapsed_b = time.time() - start_b
+        user_elapsed_b = time.perf_counter() - start_b
         avg_b = sum(latencies_b) / len(latencies_b) * 1000
 
         # Wait for worker to drain
@@ -667,7 +671,7 @@ The trade is freshness of the index vs latency of the user-facing path.
             speed=self.fast_typewriter_speed,
         )
         worker_done.wait(timeout=10.0)
-        total_elapsed_b = time.time() - start_b
+        total_elapsed_b = time.perf_counter() - start_b
         embed_queue.stop()
 
         print(f"\nPattern B statistics:")
@@ -831,14 +835,14 @@ We'll run the same user question through all three.
         # differently from a request/response handler. We measure
         # time-to-first-token explicitly.
         def streamed_call(question: str) -> Tuple[float, float, str]:
-            t0 = time.time()
+            t0 = time.perf_counter()
             t_first = None
             tokens = []
             for tok in simulated_llm_stream(question):
                 if t_first is None:
-                    t_first = time.time() - t0
+                    t_first = time.perf_counter() - t0
                 tokens.append(tok)
-            total = time.time() - t0
+            total = time.perf_counter() - t0
             return (t_first or 0.0), total, " ".join(tokens)
 
         # ------------------------------------------------------------------
@@ -849,9 +853,9 @@ We'll run the same user question through all three.
 
         # Pattern A
         self.typewriter_print("\nPattern A - inline LLM call:", speed=self.fast_typewriter_speed)
-        t0 = time.time()
+        t0 = time.perf_counter()
         resp_a = chat_service.handle_request("/inline", data={"question": faq_question})
-        dt_a = time.time() - t0
+        dt_a = time.perf_counter() - t0
         self.direct_print(f"   total latency: {dt_a*1000:.0f}ms")
         self.direct_print(f"   answer: {str(resp_a['data'])[:80]}...")
 
@@ -867,9 +871,9 @@ We'll run the same user question through all three.
             "\nPattern C - retrieve from Vector DB (no LLM call):",
             speed=self.fast_typewriter_speed,
         )
-        t0 = time.time()
+        t0 = time.perf_counter()
         resp_c = chat_service.handle_request("/retrieve", data={"question": faq_question})
-        dt_c = time.time() - t0
+        dt_c = time.perf_counter() - t0
         retrieved = resp_c["data"]
         self.direct_print(f"   total latency: {dt_c*1000:.0f}ms")
         self.direct_print(f"   matched FAQ: \"{retrieved['matched_question']}\" "
@@ -900,9 +904,9 @@ We'll run the same user question through all three.
             "\nPattern A - inline LLM (the only honest answer for a novel question):",
             speed=self.fast_typewriter_speed,
         )
-        t0 = time.time()
+        t0 = time.perf_counter()
         resp_a2 = chat_service.handle_request("/inline", data={"question": novel_question})
-        dt_a2 = time.time() - t0
+        dt_a2 = time.perf_counter() - t0
         self.direct_print(f"   total latency: {dt_a2*1000:.0f}ms")
 
         # ------------------------------------------------------------------

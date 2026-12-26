@@ -28,6 +28,10 @@ import threading
 import contextlib
 from typing import Optional
 
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 # Dual-mode import so this file works in both layouts:
 #   1. Monorepo / standalone:  building_blocks.py sits next to this file (sibling import)
 #   2. course3-supplement repo: building_blocks/ is a top-level package; we add the
